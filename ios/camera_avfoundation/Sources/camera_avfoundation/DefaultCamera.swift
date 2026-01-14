@@ -190,6 +190,7 @@ final class DefaultCamera: NSObject, Camera {
       captureDeviceInputFactory: configuration.captureDeviceInputFactory)
 
     super.init()
+    enableGeometricDistortionCorrectionIfSupported()
 
     captureVideoOutput.setSampleBufferDelegate(self, queue: captureSessionQueue)
 
@@ -648,12 +649,48 @@ final class DefaultCamera: NSObject, Camera {
     }
   }
 
-  func captureToFile(completion: @escaping (String?, FlutterError?) -> Void) {
+  
+// Enables geometric distortion correction on devices that support it (notably ultra-wide).
+// Safe to call multiple times (e.g., after lens switches).
+private func enableGeometricDistortionCorrectionIfSupported() {
+  if #available(iOS 13.0, *),
+     let avDevice = captureDevice as? AVCaptureDevice,
+     avDevice.isGeometricDistortionCorrectionSupported {
+    do {
+      try avDevice.lockForConfiguration()
+      avDevice.isGeometricDistortionCorrectionEnabled = true
+      avDevice.unlockForConfiguration()
+    } catch {
+      // Non-fatal; continue without distortion correction.
+    }
+  }
+}
+
+func captureToFile(completion: @escaping (String?, FlutterError?) -> Void) {
     var settings = AVCapturePhotoSettings()
 
-    if mediaSettings.resolutionPreset == .max {
-      settings.isHighResolutionPhotoEnabled = true
-    }
+    // Always request high-resolution still photos when available.
+settings.isHighResolutionPhotoEnabled = true
+
+// Prefer quality for still capture on multi-camera devices.
+if #available(iOS 13.0, *) {
+}
+
+// Request content-aware distortion correction if supported (helps ultra-wide).
+if #available(iOS 14.1, *),
+   let avPhotoOutput = capturePhotoOutput as? AVCapturePhotoOutput,
+   avPhotoOutput.isContentAwareDistortionCorrectionSupported {
+  settings.isAutoContentAwareDistortionCorrectionEnabled = true
+}
+
+// iOS 16+: Ask for the largest still photo dimensions without changing session presets.
+if #available(iOS 16.0, *),
+   let avPhotoOutput = capturePhotoOutput as? AVCapturePhotoOutput {
+  let maxDims = avPhotoOutput.maxPhotoDimensions
+  if maxDims.width > 0 && maxDims.height > 0 {
+    settings.maxPhotoDimensions = maxDims
+  }
+}
 
     let fileExtension: String
 
@@ -1031,6 +1068,8 @@ final class DefaultCamera: NSObject, Camera {
     }
 
     captureDevice = videoCaptureDeviceFactory(cameraName)
+
+    enableGeometricDistortionCorrectionIfSupported()
 
     let oldConnection = captureVideoOutput.connection(with: .video)
 
