@@ -27,7 +27,10 @@ public final class CameraPlugin: NSObject, FlutterPlugin {
   var camera: Camera?
 
   public static func register(with registrar: FlutterPluginRegistrar) {
-    let instance = CameraPlugin(
+    
+      NSLog("✅ [HuddleFork] camera_avfoundation fork ACTIVE (CameraPlugin.register)")
+      
+      let instance = CameraPlugin(
       registry: registrar.textures(),
       messenger: registrar.messenger(),
       globalAPI: FCPCameraGlobalEventApi(binaryMessenger: registrar.messenger()),
