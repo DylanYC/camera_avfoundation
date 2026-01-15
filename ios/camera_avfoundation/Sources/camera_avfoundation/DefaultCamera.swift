@@ -189,8 +189,12 @@ final class DefaultCamera: NSObject, Camera {
       videoFormat: videoFormat,
       captureDeviceInputFactory: configuration.captureDeviceInputFactory)
 
-    super.init()
-    enableGeometricDistortionCorrectionIfSupported()
+      super.init()
+
+      print("✅ [HuddleFork] camera_avfoundation fork ACTIVE — DefaultCamera.init")
+
+      enableGeometricDistortionCorrectionIfSupported()
+
 
     captureVideoOutput.setSampleBufferDelegate(self, queue: captureSessionQueue)
 
