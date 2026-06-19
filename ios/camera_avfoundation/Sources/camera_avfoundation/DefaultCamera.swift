@@ -236,6 +236,9 @@ final class DefaultCamera: NSObject, Camera {
     }
 
     updateOrientation()
+
+    // Active format is finalized above, so the format-support check is valid here.
+    enableVideoStabilizationIfSupported(on: connection)
   }
 
   // Possible values for presets are hard-coded in FLT interface having
@@ -668,6 +671,30 @@ private func enableGeometricDistortionCorrectionIfSupported() {
       // Non-fatal; continue without distortion correction.
     }
   }
+}
+
+// Enables electronic video stabilization on the video-data-output connection when the
+// active capture format supports it. This connection feeds BOTH the live preview and the
+// AssetWriter, so stabilization (and its crop/latency) applies to preview and recording
+// alike. AVFoundation defaults this to .off, which is why the raw feed shows handheld jitter.
+private func enableVideoStabilizationIfSupported(on connection: AVCaptureConnection) {
+  guard connection.isVideoStabilizationSupported,
+        let avDevice = captureDevice as? AVCaptureDevice
+  else {
+    print("⚠️ [HuddleFork] video stabilization unsupported on this connection")
+    return
+  }
+
+  // .standard = modest crop, low latency (good for tap-to-capture preview).
+  // .cinematic = smoother but more crop + a few frames of preview latency.
+  let preferredModes: [AVCaptureVideoStabilizationMode] = [.standard, .cinematic]
+  for mode in preferredModes where avDevice.activeFormat.isVideoStabilizationModeSupported(mode) {
+    connection.preferredVideoStabilizationMode = mode
+    print("✅ [HuddleFork] video stabilization engaged: mode \(mode.rawValue) (1=standard, 2=cinematic)")
+    return
+  }
+
+  print("⚠️ [HuddleFork] no stabilization mode supported by the active format")
 }
 
 func captureToFile(completion: @escaping (String?, FlutterError?) -> Void) {
